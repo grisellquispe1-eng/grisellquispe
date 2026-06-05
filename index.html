@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Tienda de Ropa y Visitas</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-50 font-sans text-slate-800">
+
+    <nav class="bg-indigo-600 text-white p-4 shadow-md sticky top-0 z-50">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold"><i class="fa-solid fa-shop mr-2"></i>Boutique Control Pro</h1>
+            <div class="space-x-4">
+                <button onclick="exportarBackup()" class="bg-indigo-700 hover:bg-indigo-800 px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow">
+                    <i class="fa-solid fa-download mr-1"></i> Exportar Respaldo (.js)
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto p-4 md:p-6 space-y-8">
+        
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 lg:col-span-1">
+                <h2 class="text-lg font-bold text-slate-700 mb-4 flex items-center">
+                    <i class="fa-solid fa-qrcode text-indigo-600 mr-2"></i> Escáner de Visitas QR
+                </h2>
+                <div class="space-y-4">
+                    <div id="reader" class="w-full bg-slate-100 rounded-lg overflow-hidden border border-dashed border-slate-300" style="min-height: 250px;"></div>
+                    <div class="flex gap-2">
+                        <button onclick="encenderCamara()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-3 rounded-lg text-sm font-medium transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-camera"></i> Iniciar Cámara
+                        </button>
+                        <button onclick="detenerCamara()" class="w-full bg-rose-600 hover:bg-rose-700 text-white py-2 px-3 rounded-lg text-sm font-medium transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-video-slash"></i> Detener
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 lg:col-span-2 flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-bold text-slate-700 flex items-center">
+                            <i class="fa-solid fa-calendar-days text-indigo-600 mr-2"></i> Control de Visitas Recientes
+                        </h2>
+                        <button onclick="formVisita()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-700 py-1.5 px-4 rounded-lg text-sm font-semibold transition">
+                            <i class="fa-solid fa-plus mr-1"></i> Agendar Visita
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto max-h-[220px]">
+                        <table class="w-full text-sm text-left text-slate-500">
+                            <thead class="text-xs text-slate-700 uppercase bg-slate-100 sticky top-0">
+                                <tr>
+                                    <th class="px-4 py-2">DNI / Clienta</th>
+                                    <th class="px-4 py-2">Fecha y Hora</th>
+                                    <th class="px-4 py-2">Motivo / Notas</th>
+                                    <th class="px-4 py-2 text-right">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaVisitas">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+            <div class="sm:flex sm:items-center sm:justify-between mb-4">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">Base de Datos de Clientas</h2>
+                    <p class="text-sm text-slate-500 mt-1">Lista general de compradoras registradas en la tienda de ropa.</p>
+                </div>
+                <div class="mt-4 sm:mt-0">
+                    <button onclick="formClienta()" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg text-sm shadow transition">
+                        <i class="fa-solid fa-user-plus mr-1"></i> Nueva Clienta
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left text-slate-600">
+                    <thead class="text-xs text-slate-700 uppercase bg-slate-100">
+                        <tr>
+                            <th class="px-4 py-3">DNI</th>
+                            <th class="px-4 py-3">Nombres y Apellidos</th>
+                            <th class="px-4 py-3">Género</th>
+                            <th class="px-4 py-3">Edad</th>
+                            <th class="px-4 py-3">Teléfono</th>
+                            <th class="px-4 py-3 text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaClientas" class="divide-y divide-slate-200">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. Datos iniciales precargados (20 clientas de la lista aleatoria)
+        let clientas = [
+            { dni: "74829103", nombres: "Camila Fernanda", apellidos: "Rojas Mendoza", genero: "Femenino", edad: 24, telefono: "987654321" },
+            { dni: "45918273", nombres: "Valeria Sofía", apellidos: "Castro Villalobos", genero: "Femenino", edad: 31, telefono: "912345678" },
+            { dni: "10293847", nombres: "Daniela Alejandra", apellidos: "Espinoza Ruiz", genero: "Femenino", edad: 19, telefono: "934567812" },
+            { dni: "82736451", nombres: "María José", apellidos: "Flores Quispe", genero: "Femenino", edad: 45, telefono: "956781234" },
+            { dni: "36475829", nombres: "Valentina Paz", apellidos: "Gómez Silva", genero: "Femenino", edad: 28, telefono: "978123456" },
+            { dni: "50192837", nombres: "Lucía Elena", apellidos: "Torres Palacios", genero: "Femenino", edad: 35, telefono: "921436587" },
+            { dni: "29384756", nombres: "Andrea Carolina", apellidos: "Morales Delgado", genero: "Femenino", edad: 22, telefono: "943658721" },
+            { dni: "61728394", nombres: "Natalia Inés", apellidos: "Gutiérrez Reyes", genero: "Femenino", edad: 50, telefono: "965872143" },
+            { dni: "48291037", nombres: "Gabriela Beatriz", apellidos: "Herrera Díaz", genero: "Femenino", edad: 27, telefono: "987214365" },
+            { dni: "19283746", nombres: "Mariana Constanza", apellidos: "Salazar Fuentes", genero: "Femenino", edad: 33, telefono: "914365872" },
+            { dni: "83746592", nombres: "Paula Andrea", apellidos: "Vargas Ortíz", genero: "Femenino", edad: 26, telefono: "936587214" },
+            { dni: "57483920", nombres: "Isabel Cristina", apellidos: "Méndez Ramos", genero: "Femenino", edad: 41, telefono: "958721436" },
+            { dni: "20193847", nombres: "Fernanda Luciana", apellidos: "Cárdenas Soto", genero: "Femenino", edad: 21, telefono: "972143658" },
+            { dni: "94837261", nombres: "Claudia Marcela", apellidos: "Paredes Luna", genero: "Femenino", edad: 38, telefono: "913579246" },
+            { dni: "38475629", nombres: "Alejandra María", apellidos: "Miranda Vega", genero: "Femenino", edad: 29, telefono: "924681357" },
+            { dni: "72615483", nombres: "Sofía Victoria", apellidos: "Navarro Campos", genero: "Femenino", edad: 23, telefono: "935792468" },
+            { dni: "15263748", nombres: "Elena Patricia", apellidos: "Jiménez Cruz", genero: "Femenino", edad: 48, telefono: "946813579" },
+            { dni: "63748291", nombres: "Nicole Estefanía", apellidos: "Benítez Peralta", genero: "Femenino", edad: 25, telefono: "957924681" },
+            { dni: "84930211", nombres: "Martina Belén", '../../': "", apellidos: "Guerrero Bravo", genero: "Femenino", edad: 30, telefono: "968135792" },
+            { dni: "49302118", nombres: "Carolina Elizabeth", apellidos: "Arias Medina", genero: "Femenino", edad: 36, telefono: "979246813" }
+        ];
+
+        // Visitas iniciales de prueba
+        let visitas = [
+            { id: 1, dni: "74829103", fecha: "2026-06-03T16:30", notas: "Prueba de ropa de temporada de invierno." },
+            { id: 2, dni: "45918273", fecha: "2026-06-04T10:15", notas: "Recojo de pedido online (Vestido formal)." }
+        ];
+
+        let html5QrcodeScanner = null;
+
+        // Renderizar tablas al iniciar la página
+        document.addEventListener("DOMContentLoaded", () => {
+            renderClientas();
+            renderVisitas();
+        });
+
+        // 2. CRUD CLIENTAS
+        function renderClientas() {
+            const tbody = document.getElementById("tablaClientas");
+            tbody.innerHTML = "";
+            clientas.forEach((c, index) => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-4 py-3 font-semibold text-slate-700">${c.dni}</td>
+                        <td class="px-4 py-3 font-medium text-slate-900">${c.nombres} ${c.apellidos}</td>
+                        <td class="px-4 py-3"><span class="bg-pink-100 text-pink-700 px-2 py-0.5 rounded text-xs">${c.genero}</span></td>
+                        <td class="px-4 py-3">${c.edad} años</td>
+                        <td class="px-4 py-3 text-slate-500">${c.telefono}</td>
+                        <td class="px-4 py-3 text-center space-x-2 whitespace-nowrap">
+                            <button onclick="formClienta(${index})" class="text-amber-600 hover:text-amber-800 p-1 transition" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="eliminarClienta(${index})" class="text-rose-600 hover:text-rose-800 p-1 transition" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function formClienta(index = null) {
+            const esEdicion = index !== null;
+            const data = esEdicion ? clientas[index] : { dni: '', nombres: '', apellidos: '', genero: 'Femenino', edad: '', telefono: '' };
+
+            const { value: formValues } = await Swal.fire({
+                title: esEdicion ? 'Editar Datos de Clienta' : 'Registrar Nueva Clienta',
+                html: `
+                    <input id="swal-dni" class="swal2-input" placeholder="DNI (8 dígitos)" value="${data.dni}" ${esEdicion ? 'disabled' : ''}>
+                    <input id="swal-nombres" class="swal2-input" placeholder="Nombres" value="${data.nombres}">
+                    <input id="swal-apellidos" class="swal2-input" placeholder="Apellidos" value="${data.apellidos}">
+                    <select id="swal-genero" class="swal2-input">
+                        <option value="Femenino" ${data.genero === 'Femenino' ? 'selected' : ''}>Femenino</option>
+                        <option value="Masculino" ${data.genero === 'Masculino' ? 'selected' : ''}>Masculino</option>
+                        <option value="Otro" ${data.genero === 'Otro' ? 'selected' : ''}>Otro</option>
+                    </select>
+                    <input id="swal-edad" type="number" class="swal2-input" placeholder="Edad" value="${data.edad}">
+                    <input id="swal-telefono" class="swal2-input" placeholder="Teléfono" value="${data.telefono}">
+                `,
+                focusConfirm: false,
+                showCancelButton: true,
+                confirmButtonText: 'Guardar',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#4f46e5',
+                preConfirm: () => {
+                    const dni = document.getElementById('swal-dni').value.trim();
+                    const nombres = document.getElementById('swal-nombres').value.trim();
+                    const apellidos = document.getElementById('swal-apellidos').value.trim();
+                    const genero = document.getElementById('swal-genero').value;
+                    const edad = document.getElementById('swal-edad').value;
+                    const telefono = document.getElementById('swal-telefono').value.trim();
+
+                    if (!dni || !nombres || !apellidos || !edad || !telefono) {
+                        Swal.showValidationMessage('Por favor completa todos los campos obligatorios');
+                        return false;
+                    }
+                    return { dni, nombres, apellidos, genero, edad: parseInt(edad), telefono };
+                }
+            });
+
+            if (formValues) {
+                if (esEdicion) {
+                    clientas[index] = { ...clientas[index], ...formValues };
+                    Swal.fire('¡Actualizado!', 'Los datos han sido modificados.', 'success');
+                } else {
+                    // Validar DNI duplicado
+                    if (clientas.some(c => c.dni === formValues.dni)) {
+                        Swal.fire('Error', 'El DNI ingresado ya pertenece a una clienta.', 'error');
+                        return;
+                    }
+                    clientas.push(formValues);
+                    Swal.fire('¡Registrado!', 'Nueva clienta agregada correctamente.', 'success');
+                }
+                renderClientas();
+            }
+        }
+
+        function eliminarClienta(index) {
+            Swal.fire({
+                title: '¿Estás seguro de eliminar?',
+                text: `Se borrará el registro de ${clientas[index].nombres}`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    clientas.splice(index, 1);
+                    renderClientas();
+                    Swal.fire('Eliminado', 'La clienta ha sido removida del sistema.', 'success');
+                }
+            });
+        }
+
+
+        // 3. GESTIÓN DE VISITAS (CALENDARIO / CONTROL)
+        function renderVisitas() {
+            const tbody = document.getElementById("tablaVisitas");
+            tbody.innerHTML = "";
+            
+            if(visitas.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-slate-400">No hay visitas agendadas ni registradas.</td></tr>`;
+                return;
+            }
+
+            visitas.forEach((v, index) => {
+                const clienta = clientas.find(c => c.dni === v.dni);
+                const nombreClienta = clienta ? `${clienta.nombres} ${clienta.apellidos}` : "Clienta No Registrada";
+                
+                // Formatear fecha legible
+                const fechaLegible = new Date(v.fecha).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+
+                tbody.innerHTML += `
+                    <tr class="border-b border-slate-100 hover:bg-slate-50 transition text-xs">
+                        <td class="px-4 py-2">
+                            <div class="font-bold text-slate-700">${v.dni}</div>
+                            <div class="text-slate-500">${nombreClienta}</div>
+                        </td>
+                        <td class="px-4 py-2 text-indigo-600 font-semibold">${fechaLegible}</td>
+                        <td class="px-4 py-2 max-w-[150px] truncate" title="${v.notas}">${v.notes || v.notas}</td>
+                        <td class="px-4 py-2 text-right space-x-1 whitespace-nowrap">
+                            <button onclick="formVisita(${index})" class="text-amber-600 hover:bg-amber-50 p-1 rounded transition"><i class="fa-solid fa-pen"></i></button>
+                            <button onclick="eliminarVisita(${index})" class="text-rose-600 hover:bg-rose-50 p-1 rounded transition"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function formVisita(index = null, dniSugerido = '') {
+            const esEdicion = index !== null;
+            const data = esEdicion ? visitas[index] : { dni: dniSugerido, fecha: new Date().toISOString().slice(0,16), notas: '' };
+
+            const { value: formValues } = await Swal.fire({
+                title: esEdicion ? 'Modificar Registro de Visita' : 'Agendar / Registrar Visita',
+                html: `
+                    <div class="text-left text-xs text-slate-500 mb-1">DNI de la Clienta:</div>
+                    <input id="visita-dni" class="swal2-input !mt-0" placeholder="DNI de la clienta" value="${data.dni}">
+                    <div class="text-left text-xs text-slate-500 mb-1 mt-3">Fecha y Hora de la cita/visita:</div>
+                    <input id="visita-fecha" type="datetime-local" class="swal2-input !mt-0" value="${data.fecha}">
+                    <div class="text-left text-xs text-slate-500 mb-1 mt-3">Notas o Propósito:</div>
+                    <input id="visita-notas" class="swal2-input !mt-0" placeholder="Ej. Probar vestido de novia, devoluciones..." value="${data.notas}">
+                `,
+                focusConfirm: false,
+                showCancelButton: true,
+                confirmButtonText: 'Guardar Visita',
+                confirmButtonColor: '#4f46e5',
+                preConfirm: () => {
+                    const dni = document.getElementById('visita-dni').value.trim();
+                    const fecha = document.getElementById('visita-fecha').value;
+                    const notas = document.getElementById('visita-notas').value.trim();
+
+                    if (!dni || !fecha) {
+                        Swal.showValidationMessage('El DNI y la Fecha son requeridos');
+                        return false;
+                    }
+                    return { dni, fecha, notas };
+                }
+            });
+
+            if (formValues) {
+                // Verificar si la clienta existe (Alerta informativa si no está)
+                const existe = clientas.some(c => c.dni === formValues.dni);
+                if (!existe) {
+                    const crearNuevo = await Swal.fire({
+                        title: 'DNI No Encontrado',
+                        text: 'El DNI ingresado no corresponde a ninguna clienta en la base de datos. ¿Deseas agendar de todas formas?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Sí, agendar',
+                        cancelButtonText: 'No, cancelar'
+                    });
+                    if (!crearNuevo.isConfirmed) return;
+                }
+
+                if (esEdicion) {
+                    visitas[index] = { ...visitas[index], ...formValues };
+                } else {
+                    visitas.push({ id: Date.now(), ...formValues });
+                }
+                
+                renderVisitas();
+                Swal.fire('Guardado', 'La visita ha sido registrada en el calendario de seguimiento.', 'success');
+            }
+        }
+
+        function eliminarVisita(index) {
+            Swal.fire({
+                title: '¿Remover visita?',
+                text: 'Esta acción quitará la visita de los registros históricos.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                confirmButtonText: 'Sí, eliminar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    visitas.splice(index, 1);
+                    renderVisitas();
+                    Swal.fire('Eliminado', 'La cita fue borrada.', 'success');
+                }
+            });
+        }
+
+
+        // 4. LECTOR DE CÓDIGOS QR MEDIANTE LA CÁMARA
+        function encenderCamara() {
+            // Detener escáner previo si estuviese abierto
+            detenerCamara();
+
+            html5QrcodeScanner = new Html5Qrcode("reader");
+            const config = { fps: 10, qrbox: { width: 200, height: 200 } };
+
+            html5QrcodeScanner.start(
+                { facingMode: "environment" }, // Prioriza cámara trasera en smartphones
+                config,
+                onScanSuccess,
+                onScanFailure
+            ).catch(err => {
+                Swal.fire('Error de Cámara', 'No se pudo acceder a la cámara del dispositivo: ' + err, 'error');
+            });
+        }
+
+        function detenerCamara() {
+            if (html5QrcodeScanner) {
+                html5QrcodeScanner.stop().then(() => {
+                    document.getElementById("reader").innerHTML = ""; // Limpiar contenedor
+                }).catch(err => console.log("Error al detener cámara: ", err));
+                html5QrcodeScanner = null;
+            }
+        }
+
+        function onScanSuccess(decodedText, decodedResult) {
+            // Detenemos el escaneo continuo para procesar la lectura actual
+            detenerCamara();
+            
+            // Emitimos sonido de éxito nativo (opcional)
+            navigator.vibrate ? navigator.vibrate(100) : null;
+
+            // Se asume que el QR contiene únicamente el DNI de la clienta
+            const dniEscaneado = decodedText.trim();
+            const clienta = clientas.find(c => c.dni === dniEscaneado);
+
+            if (clienta) {
+                Swal.fire({
+                    title: '¡QR Detectado!',
+                    text: `Clienta identificada: ${clienta.nombres} ${clienta.apellidos}. ¿Proceder al registro rápido de visita?`,
+                    icon: 'success',
+                    showCancelButton: true,
+                    confirmButtonText: 'Registrar Visita',
+                    confirmButtonColor: '#10b981'
+                }).then((result) => {
+                    // Abre el formulario interactivo con el DNI automáticamente completado
+                    formVisita(null, dniEscaneado);
+                });
+            } else {
+                Swal.fire({
+                    title: 'Código QR Válido',
+                    text: `Contenido del QR: "${dniEscaneado}". Este número no coincide con ninguna clienta. ¿Deseas usarlo para una nueva visita?`,
+                    icon: 'info',
+                    showCancelButton: true,
+                    confirmButtonText: 'Proceder'
+                }).then((result) => {
+                    if (result.isConfirmed) formVisita(null, dniEscaneado);
+                });
+            }
+        }
+
+        function onScanFailure(error) {
+            // Este callback se ejecuta continuamente mientras busca códigos. 
+            // Lo dejamos vacío para no saturar la consola de errores de lectura por segundo.
+        }
+
+
+        // 5. EXPORTAR ARCHIVO JS DE RESPALDO (BACKUP)
+        function exportarBackup() {
+            const estructuraBackup = {
+                fechaGeneracion: new Date().toISOString(),
+                totalClientas: clientas.length,
+                totalVisitas: visitas.length,
+                datos: {
+                    clientas: clientas,
+                    visitas: visitas
+                }
+            };
+
+            // Convertimos la data en un String formateado como código JS asignado a una variable global
+            const contenidoArchivo = `/** * RESPALDO DE SEGURIDAD - BOUTIQUE CONTROL PRO
+ * Generado el: ${new Date().toLocaleString()}
+ */
+
+const BACKUP_TIENDA_DATA = ${JSON.stringify(estructuraBackup, null, 4)};
+console.log("Respaldo cargado correctamente.", BACKUP_TIENDA_DATA);
+`;
+
+            // Crear enlace de descarga del blob de texto
+            const blob = new Blob([contenidoArchivo], { type: "application/javascript;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            
+            // Nombre del archivo con formato de fecha
+            const fechaString = new Date().toISOString().slice(0,10);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `backup_tienda_ropa_${fechaString}.js`);
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            Swal.fire({
+                title: '¡Respaldo Exportado!',
+                text: 'Se ha descargado un archivo .js con toda la información de clientas y visitas actuales.',
+                icon: 'success',
+                confirmButtonColor: '#4f46e5'
+            });
+        }
+    </script>
+</body>
+</html>
